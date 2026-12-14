@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sector Performance</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --ink: #14171c; --muted: #68707d; --line: #e4e7ec;
+    --accent: #2b59c3; --pos: #1a9a5b; --neg: #d6453d; --pos-soft: #e5f5ec; --neg-soft: #fbe9e7;
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 1320px; margin: 0 auto; padding: 20px 24px 40px; }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  h1 { font-size: 20px; margin: 0; letter-spacing: -0.01em; }
+  .status { color: var(--muted); font-size: 12.5px; display: flex; gap: 10px; align-items: center; }
+  .badge { padding: 2px 9px; border-radius: 999px; background: var(--line); color: var(--ink); font-size: 12px; }
+  .badge[hidden] { display: none; }
+  .badge.open { background: var(--pos-soft); color: #11663c; }
+  .badge.open::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%;
+                        background: var(--pos); margin-right: 6px; vertical-align: 1px; }
+  #progress[hidden] { display: none; }
+  #progress { display: inline-flex; align-items: center; gap: 8px; }
+  #progress .bar { width: 110px; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+  #progress-fill { display: block; height: 100%; width: 0; background: var(--accent); transition: width .4s; }
+  .banner { margin: 14px 0 0; padding: 10px 14px; border-radius: var(--radius); background: var(--neg-soft);
+            color: #8a1f18; border: 1px solid #f2c4bf; display: none; }
+  .banner.show { display: block; }
+  .controls { display: flex; justify-content: space-between; align-items: center; gap: 12px;
+              margin: 18px 0 14px; flex-wrap: wrap; }
+  .seg { display: inline-flex; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 3px; }
+  .seg button { border: 0; background: transparent; padding: 6px 14px; border-radius: 6px; font: inherit;
+                color: var(--muted); cursor: pointer; }
+  .seg button:hover:not(:disabled) { color: var(--ink); }
+  .seg button.on { background: var(--accent); color: #fff; }
+  .seg button:disabled { opacity: .4; cursor: not-allowed; }
+  .controls .left { display: flex; gap: 10px; flex-wrap: wrap; }
+  [hidden] { display: none !important; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }
+  .chip { border: 1px solid var(--line); background: var(--card); color: var(--muted); border-radius: 999px;
+          padding: 4px 11px; font: inherit; font-size: 12.5px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+  .chip:hover:not(:disabled) { color: var(--ink); border-color: #c9ced6; }
+  .chip.on { color: var(--ink); border-color: #b9bfc9; font-weight: 600; }
+  .chip .sw { width: 14px; height: 3px; border-radius: 2px; background: var(--line); }
+  .chip:disabled { opacity: .45; cursor: not-allowed; }
+  .compare-box { position: relative; height: 440px; }
+  .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+  @media (max-width: 1000px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
+  .card h2 { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase;
+             letter-spacing: .04em; margin: 0 0 10px; }
+  .hint { color: var(--muted); font-size: 12.5px; margin: 8px 0 0; }
+  .chart-box { position: relative; }
+  .empty { color: var(--muted); padding: 48px 8px; text-align: center; }
+  .idx-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 12px; }
+  .idx-head .name { font-size: 17px; font-weight: 600; }
+  .idx-head .val { font-variant-numeric: tabular-nums; }
+  .chg { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .chg.pos { color: var(--pos); } .chg.neg { color: var(--neg); }
+  .pill { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 12px; margin-left: 6px; }
+  .pill.pos { background: var(--pos-soft); } .pill.neg { background: var(--neg-soft); }
+  .tag { font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; margin-left: 6px; }
+  .table-scroll { max-height: 640px; overflow: auto; border-top: 1px solid var(--line); }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { padding: 7px 6px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+  th { position: sticky; top: 0; background: var(--card); font-size: 12px; color: var(--muted); font-weight: 600;
+       cursor: pointer; user-select: none; }
+  th:hover { color: var(--ink); }
+  th.num, td.num { text-align: right; }
+  td.company { max-width: 160px; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
+  td.sym { font-weight: 600; }
+  th .arrow { font-size: 10px; margin-left: 3px; }
+  tr:hover td { background: #fafbfc; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>NSE Sector Performance</h1>
+    <div class="status">
+      <span id="progress" hidden><span id="progress-text"></span> <span class="bar"><span id="progress-fill"></span></span></span>
+      <span id="market-badge" class="badge" hidden></span>
+      <span id="refresh-time">Loading…</span>
+    </div>
+  </header>
+  <div id="banner" class="banner"></div>
+
+  <div class="controls">
+    <div class="left">
+      <div class="seg" id="tabs">
+        <button data-tab="sectors">Sectors</button>
+        <button data-tab="broad">Broader Indices</button>
+      </div>
+      <div class="seg" id="views">
+        <button data-view="bars">Bars</button>
+        <button data-view="compare">Compare</button>
+      </div>
+    </div>
+    <div class="seg" id="tfs">
+      <button data-tf="1D">1D</button>
+      <button data-tf="7D">7D</button>
+      <button data-tf="30D">30D</button>
+      <button data-tf="90D">90D</button>
+      <button data-tf="52W">52W</button>
+    </div>
+  </div>
+
+  <section class="card" id="compare" hidden>
+    <h2 id="compare-title">Comparison</h2>
+    <div class="chips" id="chips"></div>
+    <div class="compare-box"><canvas id="lines"></canvas></div>
+    <p class="hint" id="compare-hint"></p>
+  </section>
+
+  <div class="grid" id="bars-view">
+    <section class="card">
+      <h2 id="chart-title">% change</h2>
+      <div class="chart-box" id="chart-box"><canvas id="bars"></canvas></div>
+      <p class="hint" id="chart-hint">Click a bar to see the index's stocks.</p>
+    </section>
+    <section class="card" id="detail">
+      <div class="empty">Select an index on the chart.</div>
+    </section>
+  </div>
+</div>
+
+<script>
+const ENABLED_TFS = ["1D", "7D", "30D", "90D", "52W"];
+const state = { tab: "sectors", tf: "1D", view: "bars", index: null, rows: [], cons: [],
+                sort: { col: "change_pct", dir: -1 },
+                sel: { sectors: null, broad: null },  // compare selection per tab, in slot order
+                unplotted: new Set() };  // selected but not drawable (e.g. no 1D data yet)
+let chart = null, lineChart = null;
+// Validated 8-slot categorical palette (dataviz reference palette, light mode).
+const SERIES = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"];
+const MAX_COMPARE = SERIES.length;
+
+const $ = (sel) => document.querySelector(sel);
+const fmt = (v, d = 2) => v == null ? "–" : v.toLocaleString("en-IN", { minimumFractionDigits: d, maximumFractionDigits: d });
+const r2 = (v) => Math.round(v * 100) / 100 || 0;  // also turns -0 into 0
+const fmtPct = (v) => v == null ? "–" : (r2(v) > 0 ? "+" : "") + r2(v).toFixed(2) + "%";
+const sign = (v) => v == null || r2(v) === 0 ? "" : v > 0 ? "pos" : "neg";
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+// ---- URL hash keeps tab / timeframe / selected index across reloads ----
+function readHash() {
+  const p = new URLSearchParams(location.hash.slice(1));
+  if (["sectors", "broad"].includes(p.get("tab"))) state.tab = p.get("tab");
+  if (ENABLED_TFS.includes(p.get("tf"))) state.tf = p.get("tf");
+  state.index = p.get("index") || null;
+  if (p.get("view") === "compare") state.view = "compare";
+  if (p.get("sel")) state.sel[state.tab] = p.get("sel").split(",").filter(Boolean).slice(0, MAX_COMPARE);
+}
+function writeHash() {
+  const p = new URLSearchParams({ tab: state.tab, tf: state.tf });
+  if (state.view === "compare") {
+    p.set("view", "compare");
+    if (state.sel[state.tab]) p.set("sel", state.sel[state.tab].join(","));
+  } else if (state.index) p.set("index", state.index);
+  history.replaceState(null, "", "#" + p);
+}
+
+// ---- API ----
+async function api(path) {
+  let r;
+  try {
+    r = await fetch(path);
+  } catch {
+    const err = new Error("can't reach the dashboard server. Is uvicorn still running?");
+    err.status = 0;
+    throw err;
+  }
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const err = new Error(body.detail || `HTTP ${r.status}`);
+    err.status = r.status;
+    throw err;
+  }
+  return body;
+}
+function showError(err) {
+  const b = $("#banner");
+  if (!err) { b.classList.remove("show"); return; }
+  b.textContent = err.status === 401
+    ? "Token invalid or expired: generate a new Analytics Token and put it in .env. The dashboard retries automatically."
+    : `Couldn't load data: ${err.message}`;
+  b.classList.add("show");
+}
+
+// ---- Controls ----
+function renderControls() {
+  document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === state.tab));
+  document.querySelectorAll("#views button").forEach((b) => b.classList.toggle("on", b.dataset.view === state.view));
+  $("#compare").hidden = state.view !== "compare";
+  $("#bars-view").hidden = state.view === "compare";
+  document.querySelectorAll("#tfs button").forEach((b) => {
+    b.classList.toggle("on", b.dataset.tf === state.tf);
+    b.disabled = !ENABLED_TFS.includes(b.dataset.tf);
+    b.title = b.disabled ? "Available once historical data is cached" : "";
+  });
+}
+$("#tabs").addEventListener("click", (e) => {
+  const t = e.target.dataset.tab;
+  if (!t || t === state.tab) return;
+  state.tab = t; state.index = null;
+  refresh();
+});
+$("#views").addEventListener("click", (e) => {
+  const v = e.target.dataset.view;
+  if (!v || v === state.view) return;
+  state.view = v;
+  refresh();
+});
+$("#tfs").addEventListener("click", (e) => {
+  const tf = e.target.dataset.tf;
+  if (!tf || tf === state.tf || e.target.disabled) return;
+  state.tf = tf;
+  refresh();
+});
+
+// ---- Bar chart ----
+const valueLabels = {
+  id: "valueLabels",
+  afterDatasetsDraw(c) {
+    const { ctx } = c;
+    const vals = c.data.datasets[0].data;
+    ctx.save();
+    ctx.font = "600 12px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif";
+    ctx.textBaseline = "middle";
+    c.getDatasetMeta(0).data.forEach((bar, i) => {
+      const v = vals[i];
+      if (v == null) return;
+      const pos = v >= 0;
+      ctx.fillStyle = r2(v) === 0 ? "#68707d" : pos ? "#1a9a5b" : "#d6453d";
+      ctx.textAlign = pos ? "left" : "right";
+      ctx.fillText(fmtPct(v), bar.x + (pos ? 6 : -6), bar.y);
+    });
+    ctx.restore();
+  },
+};
+
+function renderChart() {
+  const rows = state.rows;
+  const vals = rows.map((r) => r.change_pct);
+  const max = Math.max(0, ...vals.filter((v) => v != null));
+  const min = Math.min(0, ...vals.filter((v) => v != null));
+  const pad = Math.max(max - min, 0.5) * 0.22;  // room for the value labels
+  $("#chart-box").style.height = rows.length * 34 + 30 + "px";
+  $("#chart-title").textContent = `${state.tf} % change · ${state.tab === "sectors" ? "Sectors" : "Broader indices"}`;
+
+  const labels = rows.map((r) => r.name + (r.derived ? " (derived)" : ""));
+  const colors = rows.map((r) => {
+    const v = r2(r.change_pct ?? 0);
+    const base = v > 0 ? "26,154,91" : v < 0 ? "214,69,61" : "104,112,125";
+    return `rgba(${base},${r.slug === state.index ? 1 : 0.78})`;
+  });
+
+  if (chart) {
+    chart.data.labels = labels;
+    chart.data.datasets[0].data = vals;
+    chart.data.datasets[0].backgroundColor = colors;
+    chart.options.scales.x.min = min < 0 ? min - pad : 0;
+    chart.options.scales.x.max = max > 0 ? max + pad : 0;
+    chart.resize();
+    chart.update();
+    return;
+  }
+  chart = new Chart($("#bars"), {
+    type: "bar",
+    data: { labels, datasets: [{ data: vals, backgroundColor: colors, borderRadius: 3, barPercentage: 0.78, categoryPercentage: 0.9 }] },
+    plugins: [valueLabels],
+    options: {
+      indexAxis: "y",
+      maintainAspectRatio: false,
+      animation: { duration: 250 },
+      layout: { padding: { right: 8 } },
+      scales: {
+        x: { min: min < 0 ? min - pad : 0, max: max > 0 ? max + pad : 0,
+             grid: { color: (ctx) => ctx.tick.value === 0 ? "#9aa1ad" : "#eef0f3" },
+             ticks: { color: "#68707d", maxTicksLimit: 8, maxRotation: 0,
+                      // the padded min/max edges are odd numbers: leave them unlabelled
+                      callback: (v) => Math.abs(v * 100 - Math.round(v * 100)) > 1e-6 ? "" : +v.toFixed(2) + "%" } },
+        y: { grid: { display: false }, ticks: { color: "#14171c", font: { size: 12.5 } } },
+      },
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: (c) => {
+          const r = state.rows[c.dataIndex];
+          return `${fmtPct(r.change_pct)}${r.value != null ? "  ·  " + fmt(r.value) : ""}`;
+        } } },
+      },
+      onHover: (e, els) => {
+        const r = els.length ? state.rows[els[0].index] : null;
+        e.native.target.style.cursor = r && r.has_constituents ? "pointer" : "default";
+      },
+      onClick: (e, els) => {
+        if (!els.length) return;
+        const r = state.rows[els[0].index];
+        selectIndex(r.slug);
+      },
+    },
+  });
+}
+
+// ---- Constituents table ----
+const COLS = [
+  { col: "symbol", label: "Symbol" },
+  { col: "company", label: "Company" },
+  { col: "ltp", label: "LTP", num: true },
+  { col: "change_pct", label: "Change %", num: true },
+  { col: "volume", label: "Volume", num: true, only1D: true },
+];
+
+async function selectIndex(slug) {
+  state.index = slug;
+  state.sort = { col: "change_pct", dir: -1 };
+  writeHash();
+  renderChart();
+  await loadConstituents();
+}
+
+async function loadConstituents() {
+  const box = $("#detail");
+  const row = state.rows.find((r) => r.slug === state.index);
+  if (!row) { box.innerHTML = '<div class="empty">Select an index on the chart.</div>'; return; }
+  if (!row.has_constituents) {
+    box.innerHTML = `${detailHead(row)}<div class="empty">No constituent list for ${esc(row.official)} yet.<br>
+      Add <code>data/constituents/${esc(row.slug)}.csv</code> and restart.</div>`;
+    return;
+  }
+  try {
+    state.cons = await api(`/api/constituents?index=${encodeURIComponent(row.slug)}&tf=${state.tf}`);
+    renderTable();
+  } catch (err) {
+    box.innerHTML = `${detailHead(row)}<div class="empty">${esc(err.message)}</div>`;
+  }
+}
+
+function detailHead(row) {
+  return `<div class="idx-head">
+    <div><span class="name">${esc(row.official)}</span>${row.derived ? '<span class="tag">derived</span>' : ""}</div>
+    <div><span class="val">${row.value != null ? fmt(row.value) : ""}</span>
+      <span class="chg ${sign(row.change_pct)} pill ${sign(row.change_pct)}">${fmtPct(row.change_pct)}</span></div>
+  </div>`;
+}
+
+function renderTable() {
+  const row = state.rows.find((r) => r.slug === state.index);
+  const scroller = $("#detail .table-scroll");
+  const keepScroll = scroller && scroller.dataset.index === state.index ? scroller.scrollTop : 0;
+  const cols = COLS.filter((c) => !c.only1D || state.tf === "1D");
+  const { col, dir } = state.sort;
+  const data = [...state.cons].sort((a, b) => {
+    const x = a[col], y = b[col];
+    if (x == null) return 1;
+    if (y == null) return -1;
+    return (typeof x === "string" ? x.localeCompare(y) : x - y) * dir;
+  });
+  const head = cols.map((c) => `<th class="${c.num ? "num" : ""}" data-col="${c.col}">${c.label}${
+    c.col === col ? `<span class="arrow">${dir > 0 ? "▲" : "▼"}</span>` : ""}</th>`).join("");
+  const body = data.map((r) => `<tr>
+      <td class="sym">${esc(r.symbol)}</td>
+      <td class="company" title="${esc(r.company)}">${esc(r.company)}</td>
+      <td class="num">${fmt(r.ltp)}</td>
+      <td class="num chg ${sign(r.change_pct)}">${fmtPct(r.change_pct)}</td>
+      ${state.tf === "1D" ? `<td class="num">${r.volume == null ? "–" : r.volume.toLocaleString("en-IN")}</td>` : ""}
+    </tr>`).join("");
+  $("#detail").innerHTML = `${detailHead(row)}
+    <div class="hint" style="margin:0 0 8px">${data.length} stocks</div>
+    <div class="table-scroll" data-index="${esc(state.index)}"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+  $("#detail .table-scroll").scrollTop = keepScroll;  // auto-refresh keeps your place
+  $("#detail thead").addEventListener("click", (e) => {
+    const th = e.target.closest("th");
+    if (!th) return;
+    const c = th.dataset.col;
+    state.sort = state.sort.col === c ? { col: c, dir: -state.sort.dir }
+                                      : { col: c, dir: c === "symbol" || c === "company" ? 1 : -1 };
+    renderTable();
+  });
+}
+
+// ---- Comparison chart (normalised to 100 at the start of the timeframe) ----
+function defaultSelection() {
+  // Best two and worst two for the current timeframe: a useful first view.
+  const ranked = state.rows.filter((r) => r.key && r.change_pct != null).map((r) => r.slug);
+  return [...new Set([...ranked.slice(0, 2), ...ranked.slice(-2)])];
+}
+function selection() {
+  const valid = new Set(state.rows.map((r) => r.slug));
+  let sel = state.sel[state.tab];
+  if (!sel) sel = state.sel[state.tab] = defaultSelection();
+  return sel.filter((s) => valid.has(s));
+}
+// Colour follows the index, not its rank: slot = position in the selection list,
+// and removing an index leaves a gap that the next pick fills.
+function colorOf(slug) {
+  const i = state.sel[state.tab].indexOf(slug);
+  return i >= 0 ? SERIES[i] : null;
+}
+function toggleSel(slug) {
+  const sel = state.sel[state.tab];
+  const i = sel.indexOf(slug);
+  if (i >= 0) sel[i] = null;                        // free the slot, keep others' colours
+  else {
+    const free = sel.indexOf(null);
+    if (free >= 0) sel[free] = slug;
+    else if (sel.length < MAX_COMPARE) sel.push(slug);
+    else return;
+  }
+  while (sel.length && sel[sel.length - 1] === null) sel.pop();
+  writeHash();
+  loadCompare();
+}
+
+function renderChips() {
+  const sel = state.sel[state.tab];
+  const count = sel.filter(Boolean).length;
+  $("#chips").innerHTML = state.rows.map((r) => {
+    const on = sel.includes(r.slug);
+    const off = !on && (count >= MAX_COMPARE || !r.key);
+    const why = !r.key ? "Derived index: no price history to plot" : off ? `Up to ${MAX_COMPARE} at a time` : "";
+    return `<button class="chip ${on ? "on" : ""}" data-slug="${esc(r.slug)}" ${off ? "disabled" : ""} title="${why}">
+      <span class="sw" style="${on && !state.unplotted.has(r.slug) ? `background:${colorOf(r.slug)}` : ""}"></span>${esc(r.name)}</button>`;
+  }).join("");
+}
+$("#chips").addEventListener("click", (e) => {
+  const b = e.target.closest(".chip");
+  if (b && !b.disabled) toggleSel(b.dataset.slug);
+});
+
+async function loadCompare() {
+  selection();
+  renderChips();
+  const sel = state.sel[state.tab].filter(Boolean);
+  $("#compare-title").textContent = `${state.tf} comparison · ${state.tab === "sectors" ? "Sectors" : "Broader indices"}`;
+  if (!sel.length) { drawLines({ labels: [], series: [], missing: [], base: "" }); return; }
+  try {
+    const d = await api(`/api/history?indices=${sel.map(encodeURIComponent).join(",")}&tf=${state.tf}`);
+    state.unplotted = new Set(d.missing.map((m) => m.slug));
+    renderChips();
+    drawLines(d);
+  } catch (err) {
+    $("#compare-hint").textContent = err.message;
+  }
+}
+
+const fmtX = (label) => /^\d{4}-/.test(label)
+  ? new Date(label + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short" })
+  : label;
+
+// Dashed reference line at 100, plus end-of-line labels (in text colour, with a
+// colour key) when there are 4 or fewer lines and they don't collide.
+const compareDecor = {
+  id: "compareDecor",
+  beforeDatasetsDraw(c) {
+    const { ctx, chartArea: a, scales: { y } } = c;
+    const py = y.getPixelForValue(100);
+    if (py < a.top || py > a.bottom) return;
+    ctx.save();
+    ctx.strokeStyle = "#68707d"; ctx.lineWidth = 1.5; ctx.setLineDash([6, 4]);
+    ctx.beginPath(); ctx.moveTo(a.left, py); ctx.lineTo(a.right, py); ctx.stroke();
+    ctx.restore();
+  },
+  afterDatasetsDraw(c) {
+    const sets = c.data.datasets;
+    if (sets.length > 4) return;
+    const { ctx, chartArea: a } = c;
+    const ends = sets.map((ds, i) => {
+      const pts = c.getDatasetMeta(i).data;
+      let j = ds.data.length - 1;
+      while (j >= 0 && ds.data[j] == null) j--;
+      return j < 0 ? null : { y: pts[j].y, x: pts[j].x, ds };
+    }).filter(Boolean).sort((p, q) => p.y - q.y);
+    ctx.save();
+    ctx.font = "600 12px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif";
+    ctx.textBaseline = "middle";
+    let lastY = -Infinity;
+    for (const e of ends) {
+      if (e.y - lastY < 15) continue;  // would collide: legend chips + tooltip carry it
+      lastY = e.y;
+      ctx.fillStyle = e.ds.borderColor;
+      ctx.fillRect(a.right + 8, e.y - 1.5, 10, 3);
+      ctx.fillStyle = "#14171c";
+      ctx.fillText(`${e.ds.label} ${fmtPct(e.ds.change)}`, a.right + 22, e.y);
+    }
+    ctx.restore();
+  },
+};
+
+function drawLines(d) {
+  const names = Object.fromEntries(state.rows.map((r) => [r.slug, r.name]));
+  const datasets = d.series.map((s) => ({
+    label: s.name, slug: s.slug, change: s.change_pct, data: s.values,
+    borderColor: colorOf(s.slug), backgroundColor: colorOf(s.slug),
+    borderWidth: 2, pointRadius: 0, pointHoverRadius: 4, pointHoverBorderWidth: 2,
+    pointHoverBorderColor: "#fff", tension: 0, spanGaps: true, borderJoinStyle: "round", borderCapStyle: "round",
+  }));
+  const notes = [d.base];
+  if (d.missing.length) notes.push("Not shown: " + d.missing.map((m) => `${names[m.slug] || m.slug} (${m.reason})`).join("; "));
+  if (!d.series.length && !d.missing.length) notes.push("Pick up to 8 indices above.");
+  $("#compare-hint").textContent = notes.filter(Boolean).join(" · ");
+  // Room on the right for end labels: measure the widest one.
+  const m = document.createElement("canvas").getContext("2d");
+  m.font = "600 12px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif";
+  const widest = Math.max(0, ...datasets.map((ds) => m.measureText(`${ds.label} ${fmtPct(ds.change)}`).width));
+  const rightPad = datasets.length && datasets.length <= 4 ? Math.ceil(widest) + 32 : 12;
+
+  if (lineChart) {
+    lineChart.data.labels = d.labels;
+    lineChart.data.datasets = datasets;
+    lineChart.options.layout.padding.right = rightPad;
+    lineChart.update();
+    return;
+  }
+  lineChart = new Chart($("#lines"), {
+    type: "line",
+    data: { labels: d.labels, datasets },
+    plugins: [compareDecor],
+    options: {
+      maintainAspectRatio: false,
+      animation: { duration: 250 },
+      interaction: { mode: "index", intersect: false },
+      layout: { padding: { right: rightPad, top: 6 } },
+      scales: {
+        x: { grid: { display: false }, ticks: { color: "#68707d", maxRotation: 0, autoSkipPadding: 18, callback(v) { return fmtX(this.getLabelForValue(v)); } } },
+        y: { grid: { color: "#eef0f3" }, border: { display: false }, ticks: { color: "#68707d", maxTicksLimit: 7 },
+             suggestedMin: 100, suggestedMax: 100 },  // always keep the start line (100) in view
+      },
+      plugins: {
+        legend: { display: false },  // the chips above are the legend
+        tooltip: {
+          itemSort: (a, b) => b.parsed.y - a.parsed.y,
+          callbacks: {
+            title: (items) => fmtX(items[0].label),
+            label: (c) => ` ${c.dataset.label}  ${c.parsed.y.toFixed(2)}  (${fmtPct(c.parsed.y - 100)})`,
+          },
+        },
+      },
+    },
+  });
+}
+
+// ---- Status ----
+let wasBuilding = false, statusTimer = null;
+async function loadStatus() {
+  clearTimeout(statusTimer);
+  try {
+    const s = await api("/api/status");
+    const p = s.cache_progress || {};
+    const building = !!p.running;
+    $("#progress").hidden = !building;
+    if (building) {
+      $("#progress-text").textContent = `Building price history ${p.done}/${p.total}`;
+      $("#progress-fill").style.width = (p.total ? (100 * p.done) / p.total : 0) + "%";
+      statusTimer = setTimeout(loadStatus, 2000);
+    } else if (wasBuilding && state.tf !== "1D") {
+      refresh();  // history just finished: redraw with complete data
+    }
+    wasBuilding = building;
+    if (p.error === "token") showError({ status: 401 });
+    if (s.last_refresh) {
+      const t = new Date(s.last_refresh).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      $("#refresh-time").textContent = `Last refresh ${t} IST`;
+    }
+    renderMarket(s);
+    if (s.token_ok === false) showError({ status: 401 });
+  } catch (err) {
+    if (err.status === 0) showError(err);
+  }
+}
+
+function renderMarket(s) {
+  const badge = $("#market-badge");
+  if (s.market_open == null) { badge.hidden = true; return; }
+  badge.hidden = false;
+  badge.classList.toggle("open", s.market_open);
+  if (s.market_open) {
+    badge.textContent = "Market open · refreshing every 60s";
+  } else {
+    const asOf = s.data_as_of ? new Date(s.data_as_of).toLocaleString("en-IN", {
+      timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "last close";
+    badge.textContent = `Market closed · data as of ${asOf} IST`;
+  }
+  scheduleNext(s.market_open);
+}
+
+// ---- Auto-refresh: every 60 s while the market is open; otherwise check the
+// market status every 5 minutes so the page wakes up at 09:15 on its own.
+let refreshTimer = null, marketOpen = null;
+function scheduleNext(open) {
+  if (open === marketOpen && refreshTimer) return;
+  const wasClosed = marketOpen === false;
+  marketOpen = open;
+  clearInterval(refreshTimer);
+  refreshTimer = setInterval(() => {
+    if (document.hidden) return;  // don't poll from a background tab
+    marketOpen ? refresh() : loadStatus();
+  }, open ? 60_000 : 300_000);
+  if (open && wasClosed) refresh();  // market just opened
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+
+// ---- Main refresh ----
+async function refresh() {
+  renderControls();
+  writeHash();
+  try {
+    state.rows = await api(`/api/indices?tab=${state.tab}&tf=${state.tf}`);
+    showError(null);
+  } catch (err) {
+    showError(err);
+    return;
+  }
+  if (state.index && !state.rows.some((r) => r.slug === state.index)) state.index = null;
+  const missing = state.rows.filter((r) => r.change_pct == null).length;
+  $("#chart-hint").textContent = missing && state.tf !== "1D"
+    ? `${missing} index${missing > 1 ? "es" : ""} still waiting for price history. Click a bar to see the index's stocks.`
+    : "Click a bar to see the index's stocks.";
+  if (state.view === "compare") {
+    await Promise.all([loadCompare(), loadStatus()]);
+  } else {
+    renderChart();
+    await Promise.all([loadConstituents(), loadStatus()]);
+  }
+}
+
+readHash();
+refresh();
+</script>
+</body>
+</html>

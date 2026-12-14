@@ -1,0 +1,50 @@
+# Indices shown on the dashboard. Add or remove entries freely.
+#
+#   slug:      short id used in URLs and file names (data/constituents/<slug>.csv)
+#   display:   label shown on the chart
+#   official:  official index name (as NSE/BSE publish it)
+#   exchange:  NSE or BSE (which instrument master to search)
+#   csv:       constituent file name on niftyindices.com (NSE indices). Omit for
+#              indices whose list you supply by hand (e.g. Sensex, from BSE).
+#   aliases:   other spellings Upstox may use for the same index. The resolver
+#              matches official name and aliases (case/space-insensitive)
+#              against the Upstox instrument master; nothing is guessed.
+#
+# If an index cannot be resolved, it is shown as "derived": its % change is the
+# simple average of its constituents' % changes.
+
+sectors:
+  - {slug: psu-bank,      display: PSU Bank,              official: Nifty PSU Bank,                    exchange: NSE, csv: ind_niftypsubanklist.csv}
+  - {slug: pharma,        display: Pharma,                official: Nifty Pharma,                      exchange: NSE, csv: ind_niftypharmalist.csv}
+  - {slug: healthcare,    display: Healthcare,            official: Nifty Healthcare Index,            exchange: NSE, aliases: [NIFTY HEALTHCARE], csv: ind_niftyhealthcarelist.csv}
+  - {slug: media,         display: Media & Entertainment, official: Nifty Media,                       exchange: NSE, csv: ind_niftymedialist.csv}
+  - {slug: realty,        display: Realty,                official: Nifty Realty,                      exchange: NSE, csv: ind_niftyrealtylist.csv}
+  - {slug: metal,         display: Metals,                official: Nifty Metal,                       exchange: NSE, csv: ind_niftymetallist.csv}
+  - {slug: chemicals,     display: Chemicals,             official: Nifty Chemicals,                   exchange: NSE, csv: ind_niftyChemicals_list.csv}
+  - {slug: oil-gas,       display: Oil & Gas,             official: Nifty Oil & Gas,                   exchange: NSE, aliases: [NIFTY OIL AND GAS], csv: ind_niftyoilgaslist.csv}
+  - {slug: energy,        display: Energy,                official: Nifty Energy,                      exchange: NSE, csv: ind_niftyenergylist.csv}
+  - {slug: auto,          display: Automobile,            official: Nifty Auto,                        exchange: NSE, csv: ind_niftyautolist.csv}
+  - {slug: ev,            display: EV & New Age Auto,     official: Nifty EV & New Age Automotive,     exchange: NSE, aliases: [Nifty EV], csv: ind_niftyEv_NewAgeAutomotive_list.csv}
+  - {slug: defence,       display: Defence,               official: Nifty India Defence,               exchange: NSE, aliases: [Nifty Ind Defence], csv: ind_niftyindiadefence_list.csv}
+  - {slug: consumption,   display: Consumption,           official: Nifty India Consumption,           exchange: NSE, aliases: [Nifty Consumption], csv: ind_niftyconsumptionlist.csv}
+  - {slug: fmcg,          display: Consumer Goods,        official: Nifty FMCG,                        exchange: NSE, csv: ind_niftyfmcglist.csv}
+  - {slug: cons-durables, display: Consumer Durables,     official: Nifty Consumer Durables,           exchange: NSE, aliases: [NIFTY CONSR DURBL], csv: ind_niftyconsumerdurableslist.csv}
+  - {slug: bank,          display: Bank,                  official: Nifty Bank,                        exchange: NSE, csv: ind_niftybanklist.csv}
+  - {slug: pvt-bank,      display: Private Bank,          official: Nifty Private Bank,                exchange: NSE, aliases: [Nifty Pvt Bank], csv: ind_nifty_privatebanklist.csv}
+  - {slug: fin-services,  display: Financial Services,    official: Nifty Financial Services,          exchange: NSE, aliases: [Nifty Fin Service], csv: ind_niftyfinancelist.csv}
+  - {slug: fin-25-50,     display: Fin. Services 25/50,   official: Nifty Financial Services 25/50,    exchange: NSE, aliases: [Nifty FinSrv25 50], csv: ind_niftyfinancialservices25_50list.csv}
+  - {slug: capital-mkts,  display: Capital Markets,       official: Nifty Capital Markets,             exchange: NSE, aliases: [Nifty Capital Mkt], csv: ind_niftycapitalmarkets_list.csv}
+  - {slug: it,            display: IT,                    official: Nifty IT,                          exchange: NSE, csv: ind_niftyitlist.csv}
+
+broad:
+  - {slug: sensex,          display: Sensex,               official: BSE SENSEX,            exchange: BSE, aliases: [SENSEX]}
+  - {slug: nifty-50,        display: Nifty 50,             official: Nifty 50,              exchange: NSE, csv: ind_nifty50list.csv}
+  - {slug: bank,            display: Nifty Bank,           official: Nifty Bank,            exchange: NSE, csv: ind_niftybanklist.csv}
+  - {slug: nifty-200,       display: Nifty 200,            official: Nifty 200,             exchange: NSE, csv: ind_nifty200list.csv}
+  - {slug: nifty-500,       display: Nifty 500,            official: Nifty 500,             exchange: NSE, csv: ind_nifty500list.csv}
+  - {slug: nifty-next-50,   display: Nifty Next 50,        official: Nifty Next 50,         exchange: NSE, csv: ind_niftynext50list.csv}
+  - {slug: midcap-100,      display: Nifty Midcap 100,     official: Nifty Midcap 100,      exchange: NSE, csv: ind_niftymidcap100list.csv}
+  - {slug: midsmallcap-400, display: Nifty MidSmallcap 400, official: Nifty MidSmallcap 400, exchange: NSE, aliases: [NIFTY MIDSML 400], csv: ind_niftymidsmallcap400list.csv}
+  - {slug: smallcap-250,    display: Nifty Smallcap 250,   official: Nifty Smallcap 250,    exchange: NSE, aliases: [NIFTY SMLCAP 250], csv: ind_niftysmallcap250list.csv}
+  - {slug: smallcap-100,    display: Nifty Smallcap 100,   official: Nifty Smallcap 100,    exchange: NSE, aliases: [NIFTY SMLCAP 100], csv: ind_niftysmallcap100list.csv}
+  - {slug: smallcap-50,     display: Nifty Smallcap 50,    official: Nifty Smallcap 50,     exchange: NSE, aliases: [NIFTY SMLCAP 50], csv: ind_niftysmallcap50list.csv}
