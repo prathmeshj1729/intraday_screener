@@ -71,14 +71,14 @@ The dashboard runs on an Oracle Cloud Always Free VM (Mumbai): Ubuntu 24.04,
 the app as a systemd service on `127.0.0.1:8000`, and **Caddy** in front for
 HTTPS (Let's Encrypt, via an `<ip>.sslip.io` hostname) and a username and
 password. Only ports 443 and 80 (which redirects to HTTPS) are public; SSH is
-allowed from one IP.
+allowed only from your network (by default the /16 around your current IP, because mobile carriers rotate addresses; `PREFIX=32` for a fixed connection).
 
 | File | Purpose |
 |---|---|
 | `deploy/oci_launch.sh` | create the VM, retrying while Mumbai is out of free capacity |
 | `deploy/setup.sh` | one-time server setup: packages, service user, venv, stock lists, systemd, Caddy, host firewall |
 | `deploy/deploy.sh <ip>` | upload code changes and restart the app (never uploads `.env` or `data/`) |
-| `deploy/allow_my_ip.sh` | point the SSH firewall rule at your current IP (run automatically by `deploy.sh`) |
+| `deploy/allow_my_ip.sh` | point the SSH firewall rule at your current network, /16 by default (run automatically by `deploy.sh`) |
 | `deploy/Caddyfile.template`, `deploy/intraday-screener.service` | web server and service config |
 
 **Updating the live site** after a code change:
