@@ -1,0 +1,30 @@
+# Rendered to /etc/caddy/Caddyfile by deploy/setup.sh.
+# __SITE__      public hostname, e.g. 203-0-113-7.sslip.io (Caddy gets a Let's Encrypt cert)
+# __USER__      dashboard login name
+# __HASH__      bcrypt hash of the dashboard password (never the password itself)
+
+__SITE__ {
+	basic_auth {
+		__USER__ __HASH__
+	}
+
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:8000
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy no-referrer
+		# Personal dashboard: keep it out of search engines.
+		X-Robots-Tag "noindex, nofollow"
+		-Server
+	}
+
+	log {
+		output file /var/log/caddy/access.log {
+			roll_size 10mb
+			roll_keep 5
+		}
+	}
+}

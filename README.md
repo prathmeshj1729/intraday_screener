@@ -65,6 +65,55 @@ the last week is re-fetched.
 
 ---
 
+## Deploying (Oracle Cloud, Always Free)
+
+The dashboard runs on an Oracle Cloud Always Free VM (Mumbai): Ubuntu 24.04,
+the app as a systemd service on `127.0.0.1:8000`, and **Caddy** in front for
+HTTPS (Let's Encrypt, via an `<ip>.sslip.io` hostname) and a username and
+password. Only ports 443 and 80 (which redirects to HTTPS) are public; SSH is
+allowed from one IP.
+
+| File | Purpose |
+|---|---|
+| `deploy/oci_launch.sh` | create the VM, retrying while Mumbai is out of free capacity |
+| `deploy/setup.sh` | one-time server setup: packages, service user, venv, stock lists, systemd, Caddy, host firewall |
+| `deploy/deploy.sh <ip>` | upload code changes and restart the app (never uploads `.env` or `data/`) |
+| `deploy/allow_my_ip.sh` | point the SSH firewall rule at your current IP (run automatically by `deploy.sh`) |
+| `deploy/Caddyfile.template`, `deploy/intraday-screener.service` | web server and service config |
+
+**Updating the live site** after a code change:
+
+```bash
+oci session authenticate --profile-name DEFAULT   # region ap-mumbai-1; or `oci session refresh` if still valid
+deploy/deploy.sh <vm-ip>
+```
+
+**Refreshing stock lists on the server** after an NSE review:
+
+```bash
+ssh -i ~/.ssh/oci_intraday ubuntu@<vm-ip> \
+  'sudo -u screener bash -c "cd /opt/intraday-screener && .venv/bin/python scripts/update_constituents.py" && sudo systemctl restart intraday-screener'
+```
+
+**Changing the dashboard password:** generate a new bcrypt hash locally (it
+prompts twice and prints only the hash; `pip install bcrypt` into `.venv` first):
+
+```bash
+.venv/bin/python -c "import bcrypt,getpass; p=getpass.getpass(); assert p==getpass.getpass('Again: '); print(bcrypt.hashpw(p.encode(), bcrypt.gensalt(12)).decode())"
+```
+
+Replace the hash in `/etc/caddy/Caddyfile` on the VM, then run
+`sudo systemctl reload caddy`.
+
+**Changing the Upstox token on the server:** edit `/opt/intraday-screener/.env`
+with `sudo` (keep it mode 600, owned by `screener`). No restart is needed: the
+app re-reads `.env` after a rejected token.
+
+**Cost guard:** a budget named `zero-spend-guard` emails you on any actual or
+forecast spend. Everything here should stay within Always Free.
+
+---
+
 ## Refreshing constituents (do this after every NSE index review)
 
 NSE reviews its indices twice a year, effective around **end of March** and
